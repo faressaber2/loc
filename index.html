@@ -41,7 +41,9 @@
     <div class="big">✅</div>
     <h1 id="done-title">تم</h1>
     <p id="done-msg">مكانك جاهز.</p>
-    <button id="btn-share" class="green" hidden>ابعتها دلوقتي</button>
+    <button id="btn-share" class="green" hidden>ابعتها على واتساب</button>
+    <button id="btn-sms" class="ghost" hidden>ابعتها رسالة SMS</button>
+    <button id="btn-copy" class="ghost" hidden>انسخ لينك المكان</button>
     <button id="btn-again" class="ghost">تحديث الموقع تاني</button>
     <div class="meta" id="done-meta"></div>
   </div>
@@ -89,8 +91,17 @@
       $("done-title").textContent = "مكانك جاهز";
       $("done-msg").textContent = "اضغط الزر الأخضر عشان تبعته.";
       if (C.ownerPhone) {
+        var maps = "https://www.google.com/maps?q=" + body.lat + "," + body.lng;
         $("btn-share").hidden = false;
         $("btn-share").onclick = function () { window.location.href = shareUrl(body); };
+        $("btn-sms").hidden = false;
+        $("btn-sms").onclick = function () { window.location.href = "sms:+" + C.ownerPhone + "?&body=" + encodeURIComponent("مكاني: " + maps); };
+        $("btn-copy").hidden = false;
+        $("btn-copy").onclick = function () {
+          var t = maps;
+          if (navigator.clipboard) navigator.clipboard.writeText(t).then(function(){ $("btn-copy").textContent = "تم النسخ ✓"; });
+          else window.prompt("انسخ اللينك:", t);
+        };
       }
     }
     $("done-meta").textContent = "دقة التحديد حوالي " + Math.round(body.acc || 0) + " متر · " + t;
