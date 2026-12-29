@@ -1,0 +1,2 @@
+# loc
+location share page
