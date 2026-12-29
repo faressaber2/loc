@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>شارك موقعك</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+         background:#0f172a; color:#e8eefc; min-height:100dvh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .card { width:100%; max-width:430px; background:#151f38; border:1px solid #24314f; border-radius:22px; padding:26px 20px; text-align:center; }
+  h1 { font-size:1.35rem; margin:0 0 10px; }
+  p { color:#9fb0d0; line-height:1.7; font-size:.95rem; margin:0 0 18px; }
+  button { width:100%; border:0; border-radius:16px; padding:16px; font-size:1.05rem; font-weight:700;
+           background:#2563eb; color:#fff; font-family:inherit; cursor:pointer; }
+  .green { background:#16a34a; }
+  .ghost { background:#24314f; margin-top:10px; }
+  .err { color:#fca5a5; }
+  .meta { color:#7f92b3; font-size:.85rem; margin-top:14px; line-height:1.8; }
+  .big { font-size:2.2rem; margin:6px 0 10px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="step-start">
+    <div class="big">📍</div>
+    <h1>شارك موقعك</h1>
+    <p>اضغط الزر تحت ووافق على طلب الموقع من المتصفح، وبعدها اضغط "ابعتها" عشان توصل لصاحب الرابط.</p>
+    <button id="btn">شارك موقعي دلوقتي</button>
+    <div class="meta">مكانك مش بيتبعت غير لما توافق. تقدر تقفل الصفحة في أي وقت.</div>
+  </div>
+
+  <div id="step-wait" hidden>
+    <div class="big">📡</div>
+    <h1>بنجيب مكانك…</h1>
+    <p>لو المتصفح سألك عن الإذن، اضغط "السماح".</p>
+  </div>
+
+  <div id="step-done" hidden>
+    <div class="big">✅</div>
+    <h1 id="done-title">تم</h1>
+    <p id="done-msg">مكانك جاهز.</p>
+    <button id="btn-share" class="green" hidden>ابعتها دلوقتي</button>
+    <button id="btn-again" class="ghost">تحديث الموقع تاني</button>
+    <div class="meta" id="done-meta"></div>
+  </div>
+
+  <div id="step-err" hidden>
+    <div class="big">⚠️</div>
+    <h1 class="err">حصلت مشكلة</h1>
+    <p id="err-msg">مش عارفين نجيب مكانك.</p>
+    <button id="btn-retry">جرّب تاني</button>
+  </div>
+</div>
+<script src="config.js"></script>
+<script>
+(function () {
+  var C = window.APP_CONFIG || {};
+  var $ = function (id) { return document.getElementById(id); };
+  var live = !!(C.dbUrl && C.dbUrl.indexOf("DBNAME") === -1 && C.session && C.session.indexOf("REPLACE") === -1);
+
+  function show(step) {
+    ["step-start","step-wait","step-done","step-err"].forEach(function (s) { $(s).hidden = (s !== step); });
+  }
+  function endpoint() {
+    return C.dbUrl.replace(/\/$/, "") + "/loc/" + C.session + ".json";
+  }
+  function post(body) {
+    return fetch(endpoint(), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return body; });
+  }
+  function fmtTime(ts) {
+    return new Date(ts).toLocaleString("ar-EG", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+  }
+  function shareUrl(b) {
+    return "https://wa.me/" + C.ownerPhone + "?text=" + encodeURIComponent("مكاني: https://www.google.com/maps?q=" + b.lat + "," + b.lng);
+  }
+  function finish(body, posted) {
+    var t = fmtTime(body.ts);
+    if (posted) {
+      $("done-title").textContent = "تم الإرسال";
+      $("done-msg").textContent = "مكانك وصل الساعة " + t + ".";
+      $("btn-share").hidden = true;
+    } else {
+      $("done-title").textContent = "مكانك جاهز";
+      $("done-msg").textContent = "اضغط الزر الأخضر عشان تبعته.";
+      if (C.ownerPhone) {
+        $("btn-share").hidden = false;
+        $("btn-share").onclick = function () { window.location.href = shareUrl(body); };
+      }
+    }
+    $("done-meta").textContent = "دقة التحديد حوالي " + Math.round(body.acc || 0) + " متر · " + t;
+    show("step-done");
+  }
+  function run() {
+    if (!navigator.geolocation) {
+      $("err-msg").textContent = "المتصفح ده مش بيدعم تحديد الموقع.";
+      show("step-err"); return;
+    }
+    show("step-wait");
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var body = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy, ts: Date.now() };
+      if (!live) { finish(body, false); return; }
+      post(body).then(function (b) { finish(b, true); }).catch(function () { finish(body, false); });
+    }, function (e) {
+      if (e.code === 1) $("err-msg").textContent = "انت رفضت إذن الموقع. لازم تسمح من إعدادات المتصفح وتجرّب تاني.";
+      else if (e.code === 2) $("err-msg").textContent = "المتصفح مش لاقي مكانك. جرّب تفتح GPS أو تنزل مكان مفتوح.";
+      else if (e.code === 3) $("err-msg").textContent = "خد وقت كبير. جرّب تاني.";
+      else $("err-msg").textContent = "مش عارفين نجيب مكانك.";
+      show("step-err");
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }
+  $("btn").addEventListener("click", run);
+  $("btn-again").addEventListener("click", run);
+  $("btn-retry").addEventListener("click", run);
+})();
+</script>
+</body>
+</html>
