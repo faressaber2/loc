@@ -60,13 +60,14 @@
 (function () {
   var C = window.APP_CONFIG || {};
   var $ = function (id) { return document.getElementById(id); };
-  var live = !!(C.dbUrl && C.dbUrl.indexOf("DBNAME") === -1 && C.session && C.session.indexOf("REPLACE") === -1);
+  var qk = new URLSearchParams(location.search).get("k") || C.session;
+  var live = !!(C.dbUrl && C.dbUrl.indexOf("DBNAME") === -1 && qk && qk.indexOf("REPLACE") === -1);
 
   function show(step) {
     ["step-start","step-wait","step-done","step-err"].forEach(function (s) { $(s).hidden = (s !== step); });
   }
   function endpoint() {
-    return C.dbUrl.replace(/\/$/, "") + "/loc/" + C.session + ".json";
+    return C.dbUrl.replace(/\/$/, "") + "/loc/" + qk + ".json";
   }
   function post(body) {
     return fetch(endpoint(), {
